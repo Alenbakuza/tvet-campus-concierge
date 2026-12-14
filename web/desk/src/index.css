@@ -1,0 +1,31 @@
+@import "tailwindcss";
+@import "@fontsource-variable/lexend";
+@import "@fontsource-variable/source-sans-3";
+
+/* Staff desk design system: institution navy, dense layout, the same type pairing as the student app. */
+@theme {
+  --font-sans: "Source Sans 3 Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Lexend Variable", "Source Sans 3 Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-brand-50: #eef3f9;
+  --color-brand-100: #d6e2f0;
+  --color-brand-500: #2f6aa8;
+  --color-brand-600: #1e3a5f;
+  --color-brand-700: #162c48;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 12px -4px rgb(15 23 42 / 0.08);
+}
+
+/* Typography (ui-ux-pro-max "Corporate Trust" pairing): Lexend for headings, Source Sans 3 for text.
+   Self-hosted through @fontsource so the app works offline and no font request leaves the College's domain. */
+@layer base {
+  html { font-size: 16px; }
+  body { font-family: var(--font-sans); line-height: 1.5; font-feature-settings: "tnum" 0; }
+  h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a, summary, label:has(input) { cursor: pointer; }
+  ::selection { background: var(--color-brand-100); }
+}
+
+html, body, #root { height: 100%; }
+body { background: #f4f6f9; }
+:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+.scroll-thin { scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

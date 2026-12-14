@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+var/
+node_modules/
+dist/
+.env
+*.local
+tsconfig.tsbuildinfo
+
+# Source archives kept next to the code in the project folder
+*.zip

@@ -1,0 +1,78 @@
+[project]
+name = "campus-concierge"
+version = "0.1.0"
+description = "Campus Concierge: student support on WhatsApp, SMS and the web, with a staff service desk (Smart TVET programme, ITS-SAD-CC-001)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "gunicorn>=23",
+  "pydantic>=2.9",
+  "pydantic-settings>=2.6",
+  "sqlalchemy[asyncio]>=2.0.36",
+  "psycopg[binary,pool]>=3.2",
+  "alembic>=1.14",
+  "pgvector>=0.3",
+  "cryptography>=43",
+  "pyjwt[crypto]>=2.9",
+  "httpx>=0.28",
+  "tenacity>=9",
+  "jinja2>=3.1",
+  "redis>=5.2",
+  "celery>=5.4",
+  "segno>=1.6",
+  "python-multipart>=0.0.17",
+  "orjson>=3.10",
+  "uuid-utils>=0.9",
+  "pyyaml>=6",
+  "weasyprint>=70.0",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "hypothesis>=6.120",
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "import-linter>=2.1",
+  "asgi-lifespan>=2.1",
+  "types-pyyaml",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/concierge"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
+ignore = ["S101", "RUF001", "RUF002", "RUF003", "B008", "S311"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B"]
+"migrations/**" = ["E501"]
+# Generated column-only models (sqlacodegen): __table_args__ tuples are class-level by design.
+"src/concierge/shared/*models.py" = ["E501", "RUF012"]
+"src/concierge/seed.py" = ["E501", "S105", "S106"]
+"src/concierge/modules/conversation/texts.py" = ["E501"]  # message templates read better unwrapped
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true

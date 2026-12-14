@@ -1,0 +1,66 @@
+# Campus Concierge on Coolify (Docker Compose build pack). Coolify: Docker Compose Location = /docker-compose.prod.yml
+# No ports are published. In Coolify give each web service a domain (internal port 80): desk · student
+# Every ${VAR:?} must be filled in before the first deploy; see .env.example and deploy/gen-secrets.sh.
+# WhatsApp/SMS, student record, AI gateway, malware scanner and Keycloak are in-repo stand-ins.
+# Database: the shared Postgres (pgvector/pgvector:pg16) created once in Coolify; turn on
+# "Connect to predefined network" for this app so DB_HOST resolves. See the deployment README.
+#
+# Pilot mode note: dev sign-in only exists when CONCIERGE_ENV=local. In that mode the API keeps
+# sessions and live updates in memory, so it runs as ONE process with the scheduler inside it.
+name: campus-concierge
+
+x-env: &env
+  CONCIERGE_ENV: ${APP_ENVIRONMENT:-local}
+  CONCIERGE_DATABASE_URL: postgresql+psycopg://${DB_USER:-postgres}:${DB_PASSWORD:?}@${DB_HOST:?}:5432/${DB_NAME:-concierge}
+  CONCIERGE_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?}
+  CONCIERGE_VERIFICATION_BASE_URL: ${VERIFICATION_BASE_URL:?}
+  CONCIERGE_OBJECT_STORE_PATH: /data/objects
+  CONCIERGE_RUN_SCHEDULER_IN_PROCESS: "true"
+  CONCIERGE_DATA_KEY_B64: ${DATA_KEY_B64:?}
+  CONCIERGE_BLIND_INDEX_KEY_B64: ${BLIND_INDEX_KEY_B64:?}
+  CONCIERGE_AUDIT_HMAC_KEY_B64: ${AUDIT_HMAC_KEY_B64:?}
+  CONCIERGE_OTP_PEPPER_B64: ${OTP_PEPPER_B64:?}
+  CONCIERGE_WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:?}
+  CONCIERGE_WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:?}
+  CONCIERGE_SMS_WEBHOOK_SECRET: ${SMS_WEBHOOK_SECRET:?}
+
+x-web: &web
+  environment:
+    SITE_USER: ${SITE_USER:-college}
+    SITE_PASSWORD: ${SITE_PASSWORD:-}
+  depends_on: { api: { condition: service_healthy } }
+
+services:
+  migrate:
+    build: { context: ./backend, dockerfile: ../deploy/api.Dockerfile }
+    environment:
+      <<: *env
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+    # The seed uses fixed ids, so running it on every deploy changes nothing.
+    command: ["sh", "-c", "alembic upgrade head && if [ \"$$SEED_DEMO_DATA\" = true ]; then python -m concierge.seed; fi"]
+    volumes: [objects:/data/objects]
+    restart: "no"
+    exclude_from_hc: true
+
+  api:
+    build: { context: ./backend, dockerfile: ../deploy/api.Dockerfile }
+    environment: *env
+    volumes: [objects:/data/objects]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  desk:
+    <<: *web
+    build: { context: ./web, dockerfile: ../deploy/web.Dockerfile, args: { APP: desk } }
+
+  student:
+    <<: *web
+    build: { context: ./web, dockerfile: ../deploy/web.Dockerfile, args: { APP: student } }
+
+volumes:
+  objects: {}
