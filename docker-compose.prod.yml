@@ -2,8 +2,8 @@
 # No ports are published. In Coolify give each web service a domain (internal port 80): desk · student
 # Every ${VAR:?} must be filled in before the first deploy; see .env.example and deploy/gen-secrets.sh.
 # WhatsApp/SMS, student record, AI gateway, malware scanner and Keycloak are in-repo stand-ins.
-# Database: the shared Postgres (pgvector/pgvector:pg16) created once in Coolify; turn on
-# "Connect to predefined network" for this app so DB_HOST resolves. See the deployment README.
+# Database: this app's own Postgres ("db" service, private to the app). Leave Coolify's
+# "Connect to predefined network" OFF: the platforms share service names such as "api".
 #
 # Pilot mode note: dev sign-in only exists when CONCIERGE_ENV=local. In that mode the API keeps
 # sessions and live updates in memory, so it runs as ONE process with the scheduler inside it.
@@ -11,7 +11,7 @@ name: campus-concierge
 
 x-env: &env
   CONCIERGE_ENV: ${APP_ENVIRONMENT:-local}
-  CONCIERGE_DATABASE_URL: postgresql+psycopg://${DB_USER:-postgres}:${DB_PASSWORD:?}@${DB_HOST:?}:5432/${DB_NAME:-concierge}
+  CONCIERGE_DATABASE_URL: postgresql+psycopg://postgres:${SERVICE_PASSWORD_POSTGRES}@db:5432/concierge
   CONCIERGE_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?}
   CONCIERGE_VERIFICATION_BASE_URL: ${VERIFICATION_BASE_URL:?}
   CONCIERGE_OBJECT_STORE_PATH: /data/objects
@@ -28,9 +28,19 @@ x-web: &web
   environment:
     SITE_USER: ${SITE_USER:-college}
     SITE_PASSWORD: ${SITE_PASSWORD:-}
+    SITE_HTTP_ONLY: ${SITE_HTTP_ONLY:-false}
   depends_on: { api: { condition: service_healthy } }
 
 services:
+  db:
+    image: pgvector/pgvector:pg16
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=60"]
+    environment:
+      POSTGRES_DB: concierge
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+    volumes: [db-data:/var/lib/postgresql/data, db-backups:/backups]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d concierge"], interval: 5s, timeout: 5s, retries: 20 }
+
   migrate:
     build: { context: ./backend, dockerfile: ../deploy/api.Dockerfile }
     environment:
@@ -41,6 +51,7 @@ services:
     volumes: [objects:/data/objects]
     restart: "no"
     exclude_from_hc: true
+    depends_on: { db: { condition: service_healthy } }
 
   api:
     build: { context: ./backend, dockerfile: ../deploy/api.Dockerfile }
@@ -63,4 +74,6 @@ services:
     build: { context: ./web, dockerfile: ../deploy/web.Dockerfile, args: { APP: student } }
 
 volumes:
+  db-data: {}
+  db-backups: {}
   objects: {}

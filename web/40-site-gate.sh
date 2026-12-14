@@ -5,6 +5,7 @@
 #                          (The apps send their own "Authorization: Bearer" header to /api/, so /api/ cannot
 #                          use the browser's password prompt; the cookie stands in for it.)
 #   SITE_PASSWORD empty -> no gate. Each app's own sign-in still applies.
+#   SITE_HTTP_ONLY=true -> leave the cookie's Secure flag off, only for a site served over plain http.
 # /healthz always answers without a password so the container health check works.
 set -eu
 PAGES=/etc/nginx/site-gate.conf
@@ -14,11 +15,12 @@ if [ -n "${SITE_PASSWORD:-}" ]; then
   printf '%s:%s\n' "$user" "$(mkpasswd -m sha512 "$SITE_PASSWORD")" > /etc/nginx/site-gate.htpasswd
   chown root:nginx /etc/nginx/site-gate.htpasswd 2>/dev/null || true
   chmod 640 /etc/nginx/site-gate.htpasswd
+  secure="; Secure"; [ "${SITE_HTTP_ONLY:-false}" = true ] && secure=""
   token=$(printf 'site-gate:%s:%s' "$user" "$SITE_PASSWORD" | sha256sum | cut -c1-48)
   cat > "$PAGES" <<CONF
 auth_basic "${SITE_REALM:-College pilot}";
 auth_basic_user_file /etc/nginx/site-gate.htpasswd;
-add_header Set-Cookie "site_gate=$token; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax" always;
+add_header Set-Cookie "site_gate=$token; Path=/; Max-Age=2592000; HttpOnly$secure; SameSite=Lax" always;
 CONF
   cat > "$API" <<CONF
 auth_basic off;
